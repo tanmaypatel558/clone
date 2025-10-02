@@ -1,0 +1,52 @@
+name: voicebit-bap-dev
+
+# When this action will be executed
+on:
+  # Automatically trigger it when detected changes in repo
+  push:
+    branches:
+      - master
+
+  # Allow manual trigger
+  workflow_dispatch:
+
+jobs:
+  voicebit-bap-dev-deploy:
+    runs-on: ubuntu-latest
+    environment: dev
+    permissions:
+      id-token: write #This is required for requesting the OIDC JWT Token
+      contents: read #Required when GH token is used to authenticate with private repo
+
+    steps:
+      - name: Checkout to the branch
+        uses: actions/checkout@v2
+
+      - name: Azure Login
+        uses: azure/login@v1
+        with:
+          client-id: ${{ secrets.AZURE_CLIENT_ID }}
+          tenant-id: ${{ secrets.AZURE_TENANT_ID }}
+          subscription-id: ${{ secrets.AZURE_SUBSCRIPTION_ID }}
+
+      - name: Deploy voicebit-bap
+        uses: azure/container-apps-deploy-action@v2
+        with:
+          appSourcePath: ${{ github.workspace }}
+          dockerfilePath: Dockerfile
+          registryUrl: voicebitacrwestus2.azurecr.io
+          registryUsername: ${{ secrets.ACR_USERNAME }}
+          registryPassword: ${{ secrets.ACR_PASSWORD }}
+          containerAppName: voicebit-bap-dev
+          containerAppEnvironment: voicebit-env-dev-westus2
+          resourceGroup: voicebit-rg-dev-westus2
+          imageToBuild: voicebitacrwestus2.azurecr.io/voicebit-bap-dev:${{ github.sha }}
+          buildArguments: >
+            "NEXT_PUBLIC_VOICEBIT_API_URL=https://api-dev.voicebit.ai/api/v1" 
+            "NEXT_PUBLIC_WEBSOCKET_URL=wss://api-dev.voicebit.ai" 
+            "NEXT_PUBLIC_VOICEBIT_CHECKOUT_URL=https://checkout-dev.voicebit.ai"
+            "NEXT_PUBLIC_VOICEBIT_API_KEY=${{ secrets.DEV_VOICEBIT_API_KEY }}"
+            "NEXT_PUBLIC_VOICEBIT_RESTAURANT_ID=${{ secrets.DEV_VOICEBIT_RESTAURANT_ID }}"
+          environmentVariables: >
+            "ENVIRONMENT=dev"
+            "PORT=3000" 
